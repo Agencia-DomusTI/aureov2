@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     }, 503);
   }
 
-  if (!isServiceActive(serviceKey, settings.servicesConfig)) {
+  if (serviceKey !== 'Valoración médica' && !isServiceActive(serviceKey, settings.servicesConfig)) {
     return json({
       success: false,
       message: 'Este servicio no está disponible para reservas en línea.',

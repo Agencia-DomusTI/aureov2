@@ -97,14 +97,8 @@ const BookingCalendar = () => {
     );
   }, [services, servicesConfig]);
 
-  useEffect(() => {
-    if (!servicesConfigReady || !serviceId) return;
-    if (!visibleServices.some((s) => s.id === serviceId)) {
-      setServiceId('');
-    }
-  }, [servicesConfigReady, serviceId, visibleServices, step]);
-
-  const selectedService = visibleServices.find((s) => s.id === serviceId);
+  // La consulta se agenda aunque esté apagada en el panel (es el único cobro en línea).
+  const selectedService = services.find((s) => s.id === serviceId);
   const selectedDeposit = selectedService
     ? getDepositForService(selectedService.id, bookingConfig)
     : null;
