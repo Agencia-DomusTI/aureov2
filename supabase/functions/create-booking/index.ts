@@ -7,7 +7,7 @@ import {
   createUniqueConfirmationCode,
   fetchDayCapacity,
   finalizePaidBooking,
-  getServiceDeposit,
+  DEFAULT_DEPOSIT_MXN,
   isServiceActive,
 } from '../_shared/booking.ts';
 import { canAccommodate, classifyService } from '../_shared/capacity.ts';
@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
     return json({ success: false, message: 'Ese horario ya no está disponible.' }, 409);
   }
 
-  const deposit = getServiceDeposit(settings, serviceKey);
+  const deposit = DEFAULT_DEPOSIT_MXN; // cobro único de consulta
   const confirmationCode = await createUniqueConfirmationCode(supabase);
   const paymentRequired = deposit > 0;
 

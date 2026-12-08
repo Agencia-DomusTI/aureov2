@@ -30,6 +30,9 @@ const MONTHS = [
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];
 
+/** Cobro único de consulta ($250) sin importar el tratamiento. */
+const CONSULTA_ID = 'Valoración médica';
+
 const STEPS = [
   { id: 'service', label: 'Servicio', icon: '◆' },
   { id: 'date', label: 'Fecha', icon: '▦' },
@@ -74,8 +77,8 @@ const BookingCalendar = () => {
   const { servicesConfig, ready: servicesConfigReady } = useServicesConfig();
   const services = useMemo(() => getAllBookableServices(servicesConfig), [servicesConfig]);
   const [bookingConfig, setBookingConfig] = useState(BOOKING_CONFIG);
-  const [step, setStep] = useState(0);
-  const [serviceId, setServiceId] = useState('');
+  const [step, setStep] = useState(1);
+  const [serviceId, setServiceId] = useState(CONSULTA_ID);
   const [serviceSearch, setServiceSearch] = useState('');
   const [month, setMonth] = useState(() => getInitialMonth(BOOKING_CONFIG));
   const [selectedDate, setSelectedDate] = useState('');
@@ -98,7 +101,6 @@ const BookingCalendar = () => {
     if (!servicesConfigReady || !serviceId) return;
     if (!visibleServices.some((s) => s.id === serviceId)) {
       setServiceId('');
-      if (step > 0) setStep(0);
     }
   }, [servicesConfigReady, serviceId, visibleServices, step]);
 
@@ -320,8 +322,8 @@ const BookingCalendar = () => {
   };
 
   const reset = () => {
-    setStep(0);
-    setServiceId('');
+    setStep(1);
+    setServiceId(CONSULTA_ID);
     setServiceSearch('');
     setMonth(getInitialMonth(bookingConfig));
     setSelectedDate('');
@@ -462,7 +464,7 @@ const BookingCalendar = () => {
         </div>
 
         <nav className="bk-progress" aria-label="Pasos de reservación">
-          {STEPS.map((item, i) => (
+          {STEPS.map((item, i) => i === 0 ? null : (
             <button
               key={item.id}
               type="button"
@@ -611,9 +613,6 @@ const BookingCalendar = () => {
               En línea se agenda la primera cita. Las siguientes las confirma la clínica (pueden durar menos).
             </p>
 
-            <footer className="bk-panel__foot bk-panel__foot--split">
-              <button type="button" className="bk-back" onClick={() => setStep(0)}>← Servicio</button>
-            </footer>
           </section>
         )}
 

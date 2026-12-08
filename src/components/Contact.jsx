@@ -1,5 +1,5 @@
 import { CLINICS } from '../constants/clinics';
-import DoctoraliaWidget from './DoctoraliaWidget';
+import BookingCalendar from './BookingCalendar';
 import './Contact.css';
 
 const { qro, gdl } = CLINICS;
@@ -137,7 +137,7 @@ const Contact = () => {
 
         <div className="contact-form-container contact-booking-wrap" id="agenda">
           <span className="form-kicker">Agenda tu cita</span>
-          <DoctoraliaWidget />
+          <BookingCalendar />
         </div>
       </div>
     </section>
