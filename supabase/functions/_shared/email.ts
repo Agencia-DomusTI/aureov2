@@ -102,46 +102,91 @@ export async function sendEmail(opts: {
   }
 }
 
-function buildConfirmationHtml(data: BookingEmailData) {
-  const dateLabel = fmtDate(data.startAt);
+const esc = (v: unknown) =>
+  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+const MAPS_URL = 'https://maps.google.com/?q=' +
+  encodeURIComponent('Plaza Xentric Anáhuac, Av. Paseo de las Pitahayas 55, Zibatá, Querétaro');
+const WA_URL = 'https://wa.me/524425518956';
+
+export function buildConfirmationHtml(data: BookingEmailData) {
+  const tz = { timeZone: TZ };
+  const d = new Date(data.startAt);
+  const day = d.toLocaleDateString('es-MX', { ...tz, day: 'numeric' });
+  const month = d.toLocaleDateString('es-MX', { ...tz, month: 'short' }).replace('.', '').toUpperCase();
+  const weekday = d.toLocaleDateString('es-MX', { ...tz, weekday: 'long' });
   const timeLabel = `${fmtTime(data.startAt)} – ${fmtTime(data.endAt)}`;
-  const depositRow =
-    data.depositAmountMxn && data.depositAmountMxn > 0
-      ? `<tr><td style="padding:6px 0;color:#6b7280;">Anticipo${data.paid ? ' (pagado)' : ''}</td><td style="padding:6px 0;color:#0e2138;font-weight:600;text-align:right;">$${data.depositAmountMxn} MXN</td></tr>`
-      : '';
+  const firstName = esc(String(data.patientName ?? '').trim().split(/\s+/)[0]);
+  const amount = data.depositAmountMxn && data.depositAmountMxn > 0 ? data.depositAmountMxn : null;
+  const serif = "'Cormorant Garamond',Georgia,'Times New Roman',serif";
+  const sans = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:14px 0;border-bottom:1px solid #efe9dd;font-size:13px;color:#8a8f98;">${label}</td><td style="padding:14px 0;border-bottom:1px solid #efe9dd;font-size:14px;color:#0e2138;text-align:right;">${value}</td></tr>`;
 
   return `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;background:#f4f1ea;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#0e2138;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;padding:32px 16px;">
-    <tr><td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(14,33,56,0.08);">
-        <tr><td style="background:#0e2138;padding:28px 32px;text-align:center;">
-          <div style="color:#c9a86a;font-size:13px;letter-spacing:3px;text-transform:uppercase;">Aureo Clinique</div>
-          <div style="color:#ffffff;font-size:22px;font-weight:600;margin-top:8px;">¡Tu cita está confirmada!</div>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>Cita confirmada</title></head>
+<body style="margin:0;padding:0;background:#f4f1ea;font-family:${sans};color:#0e2138;-webkit-font-smoothing:antialiased;">
+<div style="display:none;max-height:0;overflow:hidden;">Tu consulta del ${esc(weekday)} ${esc(day)} a las ${esc(fmtTime(data.startAt))} está confirmada. Código ${esc(data.confirmationCode)}.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;">
+<tr><td align="center" style="padding:40px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+    <tr><td align="center" style="padding-bottom:28px;">
+      <img src="https://aureoclinique.com/logosin.png" width="96" alt="Aureo Clinique" style="display:block;width:96px;height:auto;border:0;">
+    </td></tr>
+    <tr><td style="background:#ffffff;border-radius:24px;padding:44px 36px 36px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr><td align="center">
+          <div style="display:inline-block;background:#eef5f0;color:#3d7a55;font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;padding:7px 14px;border-radius:999px;">&#10003;&nbsp; Pago recibido</div>
+          <h1 style="margin:20px 0 10px;font-family:${serif};font-size:34px;line-height:1.15;font-weight:500;color:#0e2138;">${firstName ? `${firstName}, tu cita` : 'Tu cita'}<br><em style="color:#b8975a;">está confirmada</em></h1>
+          <p style="margin:0;font-size:15px;line-height:1.6;color:#5b6270;">Te esperamos para tu consulta de valoración.</p>
         </td></tr>
-        <tr><td style="padding:32px;">
-          <p style="margin:0 0 20px;font-size:15px;line-height:1.6;">
-            Hola <strong>${data.patientName}</strong>, recibimos tu ${data.paid ? 'pago de anticipo' : 'reserva'} correctamente.
-            Estos son los detalles de tu cita:
-          </p>
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-top:1px solid #eee;border-bottom:1px solid #eee;margin-bottom:20px;">
-            <tr><td style="padding:6px 0;color:#6b7280;">Tratamiento</td><td style="padding:6px 0;color:#0e2138;font-weight:600;text-align:right;">${data.service}</td></tr>
-            <tr><td style="padding:6px 0;color:#6b7280;">Fecha</td><td style="padding:6px 0;color:#0e2138;font-weight:600;text-align:right;text-transform:capitalize;">${dateLabel}</td></tr>
-            <tr><td style="padding:6px 0;color:#6b7280;">Horario</td><td style="padding:6px 0;color:#0e2138;font-weight:600;text-align:right;">${timeLabel}</td></tr>
-            ${depositRow}
-            <tr><td style="padding:6px 0;color:#6b7280;">Código</td><td style="padding:6px 0;color:#c9a86a;font-weight:700;text-align:right;">${data.confirmationCode}</td></tr>
+        <tr><td style="padding:32px 0 8px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0e2138;border-radius:18px;">
+            <tr>
+              <td width="96" align="center" style="padding:22px 0 22px 22px;">
+                <div style="background:#16304f;border-radius:14px;padding:12px 0;width:74px;">
+                  <div style="font-size:11px;letter-spacing:2px;color:#c9a86a;font-weight:600;">${esc(month)}</div>
+                  <div style="font-family:${serif};font-size:36px;line-height:1;color:#ffffff;margin-top:4px;">${esc(day)}</div>
+                </div>
+              </td>
+              <td style="padding:22px 22px 22px 18px;">
+                <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#c9a86a;">${esc(weekday)}</div>
+                <div style="font-size:20px;color:#ffffff;font-weight:600;margin-top:6px;">${esc(timeLabel)}</div>
+                <div style="font-size:13px;color:#a9b4c4;margin-top:4px;">Hora del centro de México</div>
+              </td>
+            </tr>
           </table>
-          <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#374151;">
-            Te esperamos. Si necesitas reagendar o tienes alguna duda, responde a este correo o escríbenos por WhatsApp.
-          </p>
-          <p style="margin:20px 0 0;font-size:12px;color:#9ca3af;">
-            Aureo Clinique · Medicina Estética y Regenerativa · Querétaro y Zapopan
-          </p>
+        </td></tr>
+        <tr><td style="padding-top:12px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            ${row('Servicio', 'Consulta de valoración')}
+            ${row('Sucursal', 'Querétaro · Plaza Xentric, Zibatá')}
+            ${amount ? row('Anticipo', `<span style="color:#3d7a55;font-weight:600;">$${amount} MXN · Pagado</span>`) : ''}
+            ${row('Código', `<span style="font-family:Menlo,Consolas,monospace;font-weight:700;letter-spacing:1px;color:#b8975a;">${esc(data.confirmationCode)}</span>`)}
+          </table>
+        </td></tr>
+        <tr><td style="padding-top:28px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td width="50%" style="padding-right:6px;"><a href="${MAPS_URL}" style="display:block;text-align:center;background:#0e2138;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;letter-spacing:1px;padding:15px 0;border-radius:999px;">Cómo llegar</a></td>
+            <td width="50%" style="padding-left:6px;"><a href="${WA_URL}" style="display:block;text-align:center;background:#ffffff;color:#0e2138;border:1px solid #d9d2c3;text-decoration:none;font-size:13px;font-weight:600;letter-spacing:1px;padding:14px 0;border-radius:999px;">WhatsApp</a></td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="padding-top:28px;">
+          <div style="background:#faf7f1;border-radius:14px;padding:16px 18px;font-size:13px;line-height:1.6;color:#5b6270;">
+            <strong style="color:#0e2138;">Tu comprobante va adjunto en PDF.</strong> Menciona tu código al llegar a recepción. Para reagendar, escríbenos por WhatsApp.
+          </div>
         </td></tr>
       </table>
     </td></tr>
+    <tr><td align="center" style="padding:28px 16px 0;font-size:12px;line-height:1.7;color:#9a9486;">
+      Aureo Clinique · Medicina Estética y Regenerativa<br>
+      Av. Paseo de las Pitahayas 55, Local 217, Zibatá, Querétaro<br>
+      <a href="https://aureoclinique.com" style="color:#b8975a;text-decoration:none;">aureoclinique.com</a>
+    </td></tr>
   </table>
+</td></tr>
+</table>
 </body></html>`;
 }
 
