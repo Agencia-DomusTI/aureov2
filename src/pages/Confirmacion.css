@@ -40,7 +40,6 @@
 .confirm-page__details dd {
   margin: 0;
   text-align: right;
-  text-transform: capitalize;
 }
 
 .confirm-page__back {

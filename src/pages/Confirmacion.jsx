@@ -4,8 +4,10 @@ import '../components/BookingCalendar.css';
 import './Confirmacion.css';
 
 const TZ = 'America/Mexico_City';
-const fmtDate = (iso) =>
-  new Date(iso).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
+const fmtDate = (iso) => {
+  const s = new Date(iso).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 const fmtTime = (iso) =>
   new Date(iso).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', timeZone: TZ });
 
