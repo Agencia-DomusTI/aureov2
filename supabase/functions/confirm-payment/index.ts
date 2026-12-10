@@ -2,10 +2,10 @@ import { createServiceClient, handleCors, json } from '../_shared/utils.ts';
 import { getCheckoutSession } from '../_shared/stripe.ts';
 import { finalizePaidBooking } from '../_shared/booking.ts';
 import { bookingRowToEmailData } from '../_shared/email.ts';
-import { buildReceiptPdfBase64 } from '../_shared/receipt.ts';
+import { buildReceiptPdfBase64, verifyBookingSignature } from '../_shared/receipt.ts';
 
 /** Resumen para la página de confirmación (solo de reservas ya pagadas). */
-async function paidResponse(row: Record<string, unknown>) {
+async function paidResponse(row: Record<string, unknown>, signature: string) {
   const data = bookingRowToEmailData(row, { paid: true });
   let pdfBase64: string | null = null;
   try {
@@ -13,8 +13,11 @@ async function paidResponse(row: Record<string, unknown>) {
   } catch (err) {
     console.error('PDF:', (err as Error).message);
   }
+  // Solo se reporta si vino una firma (escaneo del QR del PDF).
+  const verified = signature ? await verifyBookingSignature(data.confirmationCode, signature) : null;
   return json({
     paid: true,
+    verified,
     booking: {
       confirmationCode: data.confirmationCode,
       patientName: data.patientName,
@@ -46,6 +49,7 @@ Deno.serve(async (req) => {
   }
 
   const code = (body?.code ?? '').toString().trim();
+  const signature = (body?.signature ?? '').toString().trim().slice(0, 64);
   if (!code) return json({ paid: false, message: 'Falta el código' }, 400);
 
   const supabase = createServiceClient();
@@ -59,7 +63,7 @@ Deno.serve(async (req) => {
   if (!booking) return json({ paid: false, message: 'Reserva no encontrada' }, 404);
 
   if (booking.deposit_paid || booking.payment_status === 'paid') {
-    return paidResponse(booking);
+    return paidResponse(booking, signature);
   }
 
   if (!booking.stripe_session_id) {
@@ -90,5 +94,5 @@ Deno.serve(async (req) => {
     });
   }
 
-  return paidResponse(claimed ?? booking);
+  return paidResponse(claimed ?? booking, signature);
 });

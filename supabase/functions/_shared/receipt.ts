@@ -1,5 +1,45 @@
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'npm:pdf-lib@1.17.1';
+import QRCode from 'npm:qrcode@1.5.4';
 import type { BookingEmailData } from './email.ts';
+
+const SITE = 'https://aureoclinique.com';
+
+/** Firma HMAC del código de cita: prueba que el comprobante lo emitió el servidor de Aureo. */
+export async function signBookingCode(code: string): Promise<string> {
+  const secret = Deno.env.get('RECEIPT_SIGNING_SECRET') ?? Deno.env.get('ADMIN_JWT_SECRET');
+  if (!secret) throw new Error('Sin secreto para firmar comprobantes');
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(`receipt:${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(code)));
+  return [...mac.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+/** Compara en tiempo constante una firma recibida contra la esperada. */
+export async function verifyBookingSignature(code: string, signature: string): Promise<boolean> {
+  const expected = await signBookingCode(code);
+  const given = signature.trim().toUpperCase();
+  if (given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ given.charCodeAt(i);
+  return diff === 0;
+}
+
+export const verificationUrl = (code: string, signature: string) =>
+  `${SITE}/confirmacion?codigo=${encodeURIComponent(code)}&firma=${signature}`;
+
+function drawQr(page: PDFPage, text: string, x: number, y: number, size: number) {
+  const modules = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules;
+  const n = modules.size;
+  const cell = size / n;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (modules.get(r, c)) {
+        page.drawRectangle({ x: x + c * cell, y: y + size - (r + 1) * cell, width: cell + 0.2, height: cell + 0.2, color: NAVY });
+      }
+    }
+  }
+}
 
 const TZ = 'America/Mexico_City';
 const LOGO_URL = 'https://aureoclinique.com/logosin.png';
@@ -130,14 +170,22 @@ export async function buildReceiptPdfBase64(data: BookingEmailData): Promise<str
     const size = font === mono ? 12 : 11;
     page.drawText(v, { x: inX + inW - font.widthOfTextAtSize(v, size), y, size, font, color });
     page.drawLine({ start: { x: inX, y: y - 12 }, end: { x: inX + inW, y: y - 12 }, thickness: 1, color: LINE });
-    y -= 34;
+    y -= 32;
   }
 
-  // Nota
-  const noteY = 148;
-  roundRect(page, inX, noteY, inW, 56, 12, { color: CREAM_2 });
-  page.drawText('Presenta este comprobante o tu código al llegar a recepción.', { x: inX + 16, y: noteY + 33, size: 10, font: sansBold, color: NAVY });
-  page.drawText('Para reagendar escríbenos por WhatsApp al +52 442 551 8956.', { x: inX + 16, y: noteY + 16, size: 10, font: sans, color: TEXT });
+  // Verificación: QR firmado + firma impresa
+  const signature = await signBookingCode(data.confirmationCode);
+  const boxY = 116, boxH = 104;
+  roundRect(page, inX, boxY, inW, boxH, 12, { color: CREAM_2 });
+  roundRect(page, inX + 12, boxY + 12, 80, 80, 8, { color: WHITE });
+  drawQr(page, verificationUrl(data.confirmationCode, signature), inX + 17, boxY + 17, 70);
+  const vx = inX + 108;
+  page.drawText(spaced('COMPROBANTE FIRMADO'), { x: vx, y: boxY + 76, size: 8, font: sansBold, color: GOLD });
+  page.drawText('Escanea el código QR para verificar que esta cita', { x: vx, y: boxY + 58, size: 9.5, font: sans, color: TEXT });
+  page.drawText('es auténtica y está confirmada en Aureo Clinique.', { x: vx, y: boxY + 45, size: 9.5, font: sans, color: TEXT });
+  page.drawText('Firma digital', { x: vx, y: boxY + 24, size: 8, font: sans, color: GRAY });
+  page.drawText(signature.replace(/(.{4})(?=.)/g, '$1 '), { x: vx + 58, y: boxY + 23.5, size: 9.5, font: mono, color: NAVY });
+  page.drawText('Presenta este comprobante al llegar. Reagenda por WhatsApp: +52 442 551 8956', { x: vx, y: boxY + 9, size: 7.5, font: sans, color: GRAY });
 
   // Pie
   centered(page, 'Aureo Clinique · Medicina Estética y Regenerativa', 64, 9, sans, GRAY);

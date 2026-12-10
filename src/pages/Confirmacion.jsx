@@ -13,7 +13,9 @@ const fmtTime = (iso) =>
 
 /** Página a la que regresa Stripe tras pagar: /confirmacion?codigo=AUREO-XXXXX */
 const Confirmacion = () => {
-  const code = new URLSearchParams(window.location.search).get('codigo') ?? '';
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('codigo') ?? '';
+  const signature = params.get('firma') ?? '';
   const [state, setState] = useState({ status: code ? 'loading' : 'error' });
 
   useEffect(() => {
@@ -22,10 +24,10 @@ const Confirmacion = () => {
     // El webhook de Stripe puede tardar unos segundos: reintentamos antes de rendirnos.
     const check = async (attempt) => {
       try {
-        const res = await confirmPayment(code);
+        const res = await confirmPayment(code, signature);
         if (cancelled) return;
         if (res?.paid) {
-          setState({ status: 'paid', booking: res.booking, pdf: res.pdfBase64 });
+          setState({ status: 'paid', booking: res.booking, pdf: res.pdfBase64, verified: res.verified });
           return;
         }
       } catch {
@@ -37,7 +39,7 @@ const Confirmacion = () => {
     };
     check(0);
     return () => { cancelled = true; };
-  }, [code]);
+  }, [code, signature]);
 
   const downloadPdf = () => {
     const bytes = Uint8Array.from(atob(state.pdf), (c) => c.charCodeAt(0));
@@ -70,6 +72,12 @@ const Confirmacion = () => {
         {state.status === 'paid' && booking && (
           <div className="bk-result bk-result--success">
             <div className="bk-result__ring"><span className="bk-result__icon">✓</span></div>
+            {state.verified === true && (
+              <p className="confirm-page__badge confirm-page__badge--ok">✓ Comprobante auténtico · firma verificada</p>
+            )}
+            {state.verified === false && (
+              <p className="confirm-page__badge confirm-page__badge--bad">La firma de este comprobante no coincide. Verifícalo con la clínica.</p>
+            )}
             <h3>¡Cita confirmada!</h3>
             <p>Gracias, {booking.patientName}. Recibimos tu pago de ${booking.depositAmountMxn} MXN.</p>
             <dl className="confirm-page__details">

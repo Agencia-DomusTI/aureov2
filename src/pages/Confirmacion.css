@@ -47,3 +47,21 @@
   margin-top: 16px;
   color: inherit;
 }
+
+.confirm-page__badge {
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.confirm-page__badge--ok {
+  background: #eef5f0;
+  color: #3d7a55;
+}
+
+.confirm-page__badge--bad {
+  background: #fbeeee;
+  color: #a33a3a;
+}
