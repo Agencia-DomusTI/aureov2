@@ -39,7 +39,7 @@ export async function createDepositCheckout(opts: {
 
   const params = new URLSearchParams({
     mode: 'payment',
-    success_url: `${siteUrl}/?pago=ok&codigo=${code}#contacto`,
+    success_url: `${siteUrl}/confirmacion?codigo=${code}`,
     cancel_url: `${siteUrl}/?pago=cancel&codigo=${code}#contacto`,
     client_reference_id: opts.confirmationCode,
     'line_items[0][price_data][currency]': 'mxn',

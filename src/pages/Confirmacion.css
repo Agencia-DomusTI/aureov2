@@ -1,0 +1,50 @@
+.confirm-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 40px 16px;
+  background: #f4f1ea;
+}
+
+.confirm-page__logo img {
+  height: 72px;
+  width: auto;
+}
+
+.confirm-page .bk-widget {
+  width: 100%;
+  max-width: 520px;
+}
+
+.confirm-page__details {
+  width: 100%;
+  margin: 8px 0 20px;
+  border-top: 1px solid rgba(14, 33, 56, 0.12);
+  text-align: left;
+}
+
+.confirm-page__details div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(14, 33, 56, 0.12);
+}
+
+.confirm-page__details dt {
+  color: #6b7280;
+}
+
+.confirm-page__details dd {
+  margin: 0;
+  text-align: right;
+  text-transform: capitalize;
+}
+
+.confirm-page__back {
+  display: inline-block;
+  margin-top: 16px;
+  color: inherit;
+}

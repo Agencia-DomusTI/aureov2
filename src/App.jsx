@@ -9,6 +9,7 @@ import Footer from './components/Footer';
 import FloatingWhatsApp from './components/FloatingWhatsApp';
 import ChatAssistant from './components/ChatAssistant';
 import AdminPanel from './pages/AdminPanel';
+import Confirmacion from './pages/Confirmacion';
 
 function PublicSite() {
   return (
@@ -35,6 +36,8 @@ function App() {
   if (isAdmin) {
     return <AdminPanel />;
   }
+
+  if (window.location.pathname === '/confirmacion') return <Confirmacion />;
 
   return <PublicSite />;
 }

@@ -1,6 +1,30 @@
 import { createServiceClient, handleCors, json } from '../_shared/utils.ts';
 import { getCheckoutSession } from '../_shared/stripe.ts';
 import { finalizePaidBooking } from '../_shared/booking.ts';
+import { bookingRowToEmailData } from '../_shared/email.ts';
+import { buildReceiptPdfBase64 } from '../_shared/receipt.ts';
+
+/** Resumen para la página de confirmación (solo de reservas ya pagadas). */
+async function paidResponse(row: Record<string, unknown>) {
+  const data = bookingRowToEmailData(row, { paid: true });
+  let pdfBase64: string | null = null;
+  try {
+    pdfBase64 = await buildReceiptPdfBase64(data);
+  } catch (err) {
+    console.error('PDF:', (err as Error).message);
+  }
+  return json({
+    paid: true,
+    booking: {
+      confirmationCode: data.confirmationCode,
+      patientName: data.patientName,
+      startAt: data.startAt,
+      endAt: data.endAt,
+      depositAmountMxn: data.depositAmountMxn,
+    },
+    pdfBase64,
+  });
+}
 
 /**
  * Verificación de respaldo del pago al volver de Stripe.
@@ -35,7 +59,7 @@ Deno.serve(async (req) => {
   if (!booking) return json({ paid: false, message: 'Reserva no encontrada' }, 404);
 
   if (booking.deposit_paid || booking.payment_status === 'paid') {
-    return json({ paid: true, alreadyPaid: true });
+    return paidResponse(booking);
   }
 
   if (!booking.stripe_session_id) {
@@ -66,5 +90,5 @@ Deno.serve(async (req) => {
     });
   }
 
-  return json({ paid: true });
+  return paidResponse(claimed ?? booking);
 });

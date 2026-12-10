@@ -1,3 +1,5 @@
+import { buildReceiptPdfBase64 } from './receipt.ts';
+
 const TZ = 'America/Mexico_City';
 
 function fmtDate(iso: string) {
@@ -60,7 +62,12 @@ function normalizeFrom(raw?: string | null) {
   return valid ? cleaned : DEFAULT_FROM;
 }
 
-export async function sendEmail(opts: { to: string; subject: string; html: string }) {
+export async function sendEmail(opts: {
+  to: string;
+  subject: string;
+  html: string;
+  attachments?: { filename: string; content: string }[];
+}) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
   const from = normalizeFrom(Deno.env.get('EMAIL_FROM'));
 
@@ -76,7 +83,13 @@ export async function sendEmail(opts: { to: string; subject: string; html: strin
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from, to: [opts.to], subject: opts.subject, html: opts.html }),
+      body: JSON.stringify({
+        from,
+        to: [opts.to],
+        subject: opts.subject,
+        html: opts.html,
+        ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
+      }),
     });
     if (!res.ok) {
       console.error('Resend error:', await res.text());
@@ -137,10 +150,21 @@ export async function sendBookingConfirmationEmail(data: BookingEmailData) {
     console.warn('Reserva sin email de paciente: no se envía confirmación.');
     return false;
   }
+  let attachments: { filename: string; content: string }[] | undefined;
+  try {
+    attachments = [{
+      filename: `Aureo-cita-${data.confirmationCode}.pdf`,
+      content: await buildReceiptPdfBase64(data),
+    }];
+  } catch (err) {
+    // Sin PDF el correo igual sale: el paciente no se queda sin confirmación.
+    console.error('No se pudo generar el PDF:', (err as Error).message);
+  }
   return sendEmail({
     to: data.patientEmail,
-    subject: `Cita confirmada · ${data.service} (${data.confirmationCode})`,
+    subject: `Cita confirmada · Consulta (${data.confirmationCode})`,
     html: buildConfirmationHtml(data),
+    attachments,
   });
 }
 
